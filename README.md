@@ -90,7 +90,7 @@ n'autorise aucune connexion vers l'extérieur. `sw.js` permet l'utilisation hors
    les icônes et le manifeste aux téléphones déjà installés.
 2. **Recalculer les empreintes de la CSP** après toute modification d'un des deux `<script>` en ligne : la balise
    `Content-Security-Policy` liste l'empreinte SHA-256 (en base64) du contenu exact de chacun. Sans cela,
-   la page reste blanche.
+   la page reste blanche. La commande qui les recalcule est dans `CLAUDE.md`.
 3. Vérifier que l'appli démarre, se verrouille et se rouvre, depuis un serveur local
    (`python3 -m http.server`, puis `http://localhost:8000`).
 4. Après la fusion dans `main`, GitHub Pages met le site en ligne tout seul. Vérifier dans l'onglet **Actions**
