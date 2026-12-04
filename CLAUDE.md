@@ -6,6 +6,7 @@
 ## Version en ligne
 
 - **1.5.1**, en ligne depuis le 2 novembre 2026 (PR #9, déploiement GitHub Pages réussi).
+- **1.5.2** (catégories par ordre alphabétique) : prête sur la branche `claude/upbeat-galileo-buauc6`, en ligne une fois la PR fusionnée.
 - Adresse : https://delife-fr.github.io/cabinet/ (GitHub Pages, branche `main`, racine du dépôt).
 - Vérifier la version réellement servie :
 
@@ -49,7 +50,8 @@ Le commentaire d'en-tête (en haut du fichier) contient l'historique des version
   - **B. UTILITAIRES** : dates à l'heure locale (chaînes `AAAA-MM-JJ`), formats `F.*`, `eur()`, `esc()`, `norm()`, `pluriel()`.
   - **C. COFFRE** : Web Crypto, IndexedDB, enregistrement `sauver()` (regroupé, 300 ms).
   - **D. PICTOGRAMMES** : `ICONES` (SVG en ligne), `ico(nom, taille)`.
-  - **E. CALCULS** : dû, réglé, reste, impayés, `encaissements()`, charges, charges fixes, catégories.
+  - **E. CALCULS** : dû, réglé, reste, impayés, `encaissements()`, charges, charges fixes, catégories
+    (`categoriesTriees()` : ordre alphabétique pour les choisir, « Autre » en dernier ; l'ordre enregistré ne change pas).
   - **F. BRIQUES D'AFFICHAGE** : `btn()`, `puce()`, `carteRdv()`, `ouvrir()` / `fermer()` (feuilles), `formulaire()`,
     `confirmer()`, `toast()` (avec « Annuler »), `supprimerAvecRetour()`.
   - **G. ACCUEIL ET VERROU** : création du coffre, déverrouillage, verrouillage automatique.
@@ -179,3 +181,4 @@ Vérifier l'absence d'erreurs dans la console : une erreur CSP veut dire que l'e
 | 1.4 | Catégories de charges modifiables, mode de paiement des charges, carte « Dépenses par catégorie » |
 | 1.5 | Import de relevé bancaire Société Générale, à la place des exports pour le comptable |
 | 1.5.1 | En-têtes de relevé abrégés reconnus |
+| 1.5.2 | Catégories de charges par ordre alphabétique dans tous les choix (« Autre » en dernier) |

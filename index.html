@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-OOxAif4/P3rFCdhBqJIQKpySyhXwxZFy1m0uWwv75J4=' 'sha256-yJRd9YhVqx1M5k7ELzt3ljwnHAtTiDyQs4OiooQukO8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-OOxAif4/P3rFCdhBqJIQKpySyhXwxZFy1m0uWwv75J4=' 'sha256-m4zrytCrfjdKbuIo7MJ1vT4r0i/5dWljJ/0/c/LN+CM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';">
 <meta name="referrer" content="no-referrer">
 <title>Cabinet</title>
 <!--
-  CABINET — v1.5.1
+  CABINET — v1.5.2
   Appli de gestion pour psychologue en libéral : patients, planning des rendez-vous, notes de séance,
   paiements et impayés, charges du cabinet (loyer, URSSAF, CIPAV…), tableau de bord, import des relevés bancaires.
 
@@ -49,6 +49,9 @@
 
   v1.5.1 : relevé Société Générale reconnu aussi avec les titres de colonnes abrégés (« Date transac », « Libellé opéra »,
   « Libellé comp ») ; « Libellé Comp » (le compte) n'est plus pris pour le libellé complet.
+
+  v1.5.2 : catégories de charges par ordre alphabétique partout où on les choisit (charge, charge fixe, import de relevé,
+  liste « Catégories », report à la suppression) ; « Autre » reste en dernier.
 
   Un seul fichier, aucune bibliothèque externe. Après toute modification du script : recalculer les empreintes de la CSP
   avec l'outil des tests (rangés à part), sinon la page ne démarre pas.
@@ -379,7 +382,7 @@ main{max-width:860px;margin:0 auto;padding:16px 16px calc(96px + var(--bas))}
 /* ==========================================================================
    A. DONNÉES — un seul objet DB, chiffré à chaque enregistrement
    ========================================================================== */
-const VERSION = 1, APPLI = 'Cabinet', VERSION_APPLI = '1.5.1';
+const VERSION = 1, APPLI = 'Cabinet', VERSION_APPLI = '1.5.2';
 const STATUTS_PATIENT = [['actif', 'En suivi', 'vert'], ['attente', 'En attente', 'jaune'], ['termine', 'Suivi terminé', 'gris']];
 const STATUTS_RDV = {prevu:['Prévu', 'bleu'], honore:['Honoré', 'vert'], absent:['Absent', 'rose'], annule:['Annulé', 'gris']};
 const MODES = [['cb', 'Carte'], ['especes', 'Espèces'], ['cheque', 'Chèque'], ['virement', 'Virement'], ['autre', 'Autre']];
@@ -737,6 +740,8 @@ const chevauchements = r => DB.rdv.filter(x => x.id !== r.id && x.date === r.dat
 const fixeSaisie = (f, ym) => DB.charges.some(c => c.fixe === f.id && moisDe(c.date) === ym);
 const fixesASaisir = ym => DB.fixes.filter(f => !fixeSaisie(f, ym) && (ym < moisDe(aujourdhui()) || f.jour <= versDate(aujourdhui()).getDate()));
 const uneCategorie = id => DB.categories.find(c => c.id === id) || null;
+/* Catégories par ordre alphabétique pour les choisir (listes, menus) ; « Autre » reste en dernier. L'ordre enregistré ne change pas. */
+const categoriesTriees = () => DB.categories.slice().sort((a, b) => (a.id === 'autre') - (b.id === 'autre') || COLLATION.compare(a.nom, b.nom));
 const nomCategorie = k => (uneCategorie(k) || {nom:'Autre'}).nom;
 const couleurCategorie = k => (uneCategorie(k) || {couleur:'autres'}).couleur;
 const usageCategorie = id => ({charges:DB.charges.filter(c => c.categorie === id).length, fixes:DB.fixes.filter(f => f.categorie === id).length});
@@ -1482,7 +1487,7 @@ function feuilleImpayes(pid){
 /* --- Charges, charges fixes, autres recettes --- */
 /* Catégorie d'un formulaire : « + Nouvelle catégorie… » ouvre sa fiche, puis rouvre le formulaire tel qu'il était,
    sur la nouvelle catégorie (ou sur la précédente si la fiche est fermée sans enregistrer) */
-const optionsCategories = () => [...DB.categories.map(c => ({v:c.id, t:c.nom})), {v:'__nouvelle', t:'+ Nouvelle catégorie…'}];
+const optionsCategories = () => [...categoriesTriees().map(c => ({v:c.id, t:c.nom})), {v:'__nouvelle', t:'+ Nouvelle catégorie…'}];
 function brancherNouvelleCategorie(f, rouvrir){
   const sel = $('[name="categorie"]', f); let avant = sel.value;
   sel.addEventListener('change', () => {
@@ -1547,7 +1552,7 @@ function formRecette(x0 = {}){
 
 /* --- Catégories de charges : ajouter, renommer, changer la couleur, supprimer (ses charges sont reportées dans une autre) --- */
 function feuilleCategories(){
-  const l = DB.categories.map(c => { const u = usageCategorie(c.id);
+  const l = categoriesTriees().map(c => { const u = usageCategorie(c.id);
     return `<li><button type="button" class="ligne-btn" data-action="categorie-ouvrir" data-id="${esc(c.id)}">${pointCat(c.couleur, 'pt grand')}<span class="corps"><span class="t" style="display:block">${esc(c.nom)}</span>
       <span class="s" style="display:block">${[u.charges ? pluriel(u.charges, 'charge') : 'Aucune charge', u.fixes ? pluriel(u.fixes, 'charge fixe', 'charges fixes') : ''].filter(Boolean).join(' · ')}</span></span>${ico('chevronD', 16)}</button></li>`; }).join('');
   ouvrir('Catégories de charges', `<p class="aide">Renommer une catégorie ou changer sa couleur met à jour toutes ses charges.</p>
@@ -1585,7 +1590,7 @@ function formCategorie(c0 = {}, {puis = null} = {}){
 async function supprimerCategorie(id){
   const c = uneCategorie(id); if(!c) return;
   if(DB.categories.length < 2) return toast('Il faut garder au moins une catégorie');
-  const u = usageCategorie(id), autres = DB.categories.filter(x => x.id !== id), retour = () => formCategorie({id});
+  const u = usageCategorie(id), autres = categoriesTriees().filter(x => x.id !== id), retour = () => formCategorie({id});
   const retirer = (vers, texte) => { surFermeture = null; fermer(true);
     supprimerAvecRetour(texte, () => {
       if(vers){ DB.charges.forEach(x => { if(x.categorie === id){ x.categorie = vers; x.modif = maintenant(); } }); DB.fixes.forEach(f => { if(f.categorie === id) f.categorie = vers; }); }
@@ -1722,7 +1727,7 @@ function feuilleReleve({defil = 0} = {}){
   const dates = ops.map(o => o.date).sort(), a = dates[0], b = dates[dates.length - 1], credits = nouvelles.some(o => o.montant > 0);
   const periode = !a ? '' : a === b ? 'le ' + dateMoyenne(a) : 'du ' + (a.slice(0, 4) === b.slice(0, 4) ? dateCourte(a) : dateMoyenne(a)) + ' au ' + dateMoyenne(b);
   const signe = m => (m > 0 ? '+' : '−') + eur(Math.abs(m));
-  const optCat = sel => `<option value="">Choisir la catégorie…</option>${DB.categories.map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}<option value="__nouvelle">+ Nouvelle catégorie…</option>`;
+  const optCat = sel => `<option value="">Choisir la catégorie…</option>${categoriesTriees().map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}<option value="__nouvelle">+ Nouvelle catégorie…</option>`;
   const ligne = (o, i) => { const al = semblable(o);
     return `<li class="${o.garder ? 'on' : ''}" data-i="${i}"><label class="op-case"><input type="checkbox"${o.garder ? ' checked' : ''} aria-label="${esc('Importer : ' + o.libelle + ', ' + signe(o.montant) + ', ' + dateCourte(o.date))}"></label>
       <div class="corps"><div class="op-l1"><span class="t">${esc(o.libelle)}</span><span class="op-mt${o.montant > 0 ? ' credit' : ''}">${signe(o.montant)}</span></div>

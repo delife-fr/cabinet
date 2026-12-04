@@ -51,6 +51,8 @@ Réglages → Données → **Importer des patients (CSV)**. Le fichier est lu da
 - Finances → **Catégories** : ajouter, renommer, changer la couleur ou supprimer une catégorie de charges. Les charges
   suivent un renommage ; à la suppression, celles de la catégorie sont reportées dans la catégorie choisie
   (bouton **Annuler** juste après). Une catégorie se crée aussi depuis le formulaire d'une charge (« + Nouvelle catégorie… »).
+- Les catégories sont proposées **par ordre alphabétique** partout où on les choisit (charge, charge fixe, import de relevé,
+  liste **Catégories**) ; « Autre » reste en dernier.
 - Chaque charge a son **mode de paiement**, comme une séance (carte, espèces, chèque, virement), plus le prélèvement.
   Il apparaît dans les listes.
 - Carte **Dépenses par catégorie** : un anneau et sa légende pour le mois ou l'année. Au-delà de 6 catégories, les plus
