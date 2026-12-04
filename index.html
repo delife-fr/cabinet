@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-OOxAif4/P3rFCdhBqJIQKpySyhXwxZFy1m0uWwv75J4=' 'sha256-m4zrytCrfjdKbuIo7MJ1vT4r0i/5dWljJ/0/c/LN+CM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-OOxAif4/P3rFCdhBqJIQKpySyhXwxZFy1m0uWwv75J4=' 'sha256-8c+LUzS5HeEmDacURjc7Udf1UjtXGqk4LMEvxAvUAsc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';">
 <meta name="referrer" content="no-referrer">
 <title>Cabinet</title>
 <!--
@@ -51,7 +51,11 @@
   « Libellé comp ») ; « Libellé Comp » (le compte) n'est plus pris pour le libellé complet.
 
   v1.5.2 : catégories de charges par ordre alphabétique partout où on les choisit (charge, charge fixe, import de relevé,
-  liste « Catégories », report à la suppression) ; « Autre » reste en dernier.
+  liste « Catégories », report à la suppression) ; « Autre » reste en dernier. Fenêtres (feuilles) dans un <dialog> natif :
+  page derrière inactive, focus gardé dans la feuille puis rendu, Échap ; défilement bloqué derrière sans overflow sur body.
+  Messages : zone « Notifications » permanente, annonce au lecteur d'écran (ariaNotify, sinon zone d'annonce), croix pour
+  fermer, pause tant que le doigt ou le focus est dessus ; « Annuler » ne disparaît plus au bout de 7 s (retiré par la
+  modification suivante ou le verrouillage) ; feuille ouverte : message dans son en-tête.
 
   Un seul fichier, aucune bibliothèque externe. Après toute modification du script : recalculer les empreintes de la CSP
   avec l'outil des tests (rangés à part), sinon la page ne démarre pas.
@@ -211,19 +215,32 @@ main{max-width:860px;margin:0 auto;padding:16px 16px calc(96px + var(--bas))}
 /* ==========================================================================
    5. FENÊTRES (feuilles qui montent du bas), MESSAGE, VERROU
    ========================================================================== */
-.voile{position:fixed;inset:0;z-index:60;background:var(--voile);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
+/* Le voile est un <dialog> natif (showModal) qui couvre l'écran : le navigateur rend la page inactive derrière, garde le focus
+   dedans et gère Échap. Le défilement de la page derrière est bloqué par overscroll-behavior là où il est respecté, et sur
+   iPhone par l'écouteur touchmove (section F). Surtout pas d'overflow:hidden sur html ou body. */
+.voile{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:inherit;background:var(--voile);overflow:hidden;overscroll-behavior:contain;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
+.voile[open]{display:flex}
+.voile::backdrop{background:transparent;overflow:hidden;overscroll-behavior:contain}
 .voile.on{opacity:1}
 .feuille{width:100%;max-width:620px;max-height:calc(100dvh - var(--haut) - 18px);overflow:auto;-webkit-overflow-scrolling:touch;background:var(--fond);border-radius:20px 20px 0 0;padding:8px 16px calc(18px + var(--bas));transform:translateY(24px);transition:transform .22s ease-out;overscroll-behavior:contain}
 .voile.on .feuille{transform:none}
 @media (min-width:700px){.voile{align-items:center}.feuille{border-radius:20px;padding-bottom:18px;max-height:88dvh}}
 .feuille .poignee{width:38px;height:5px;border-radius:9px;background:var(--trait);margin:2px auto 8px}
-.feuille-tete{display:flex;align-items:center;gap:10px;position:sticky;top:-8px;z-index:2;background:var(--fond);padding:6px 0 10px;margin-top:-6px}
+.feuille-tete{display:flex;flex-wrap:wrap;align-items:center;gap:10px;position:sticky;top:-8px;z-index:2;background:var(--fond);padding:6px 0 10px;margin-top:-6px}
 .feuille-tete h2{flex:1;margin:0;font-size:18px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Message pendant qu'une feuille est ouverte (le reste de la page est inactif) : dans l'en-tête, qui reste visible */
+.feuille-message{flex-basis:100%;margin:0;padding:8px 12px;border-radius:11px;background:var(--texte);color:var(--fond);font-size:14px}
 .feuille-pied{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
 .feuille-pied .btn{flex:1;min-width:120px}
 .feuille-pied .btn.icone{flex:0 0 auto;min-width:46px}
-.toast{position:fixed;left:50%;bottom:calc(84px + var(--bas));transform:translateX(-50%);z-index:90;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:13px;background:var(--texte);color:var(--fond);font-size:14px;box-shadow:var(--ombre)}
-.toast button{border:0;background:transparent;color:inherit;font-weight:700;text-decoration:underline;padding:4px}
+/* Zone « Notifications » : présente dès le chargement, en popover manuel (au-dessus de la page) là où le navigateur le
+   permet, sinon simplement fixée en bas ; retenue (cachée) tant qu'une feuille est ouverte */
+.notifs{position:fixed;inset:auto 16px calc(84px + var(--bas));z-index:90;width:auto;height:auto;margin:0;padding:0;border:0;background:transparent;color:inherit;overflow:visible;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;max-width:100%;display:flex;align-items:center;gap:2px;padding:4px 4px 4px 14px;border-radius:13px;background:var(--texte);color:var(--fond);font-size:14px;box-shadow:var(--ombre)}
+.toast .t{flex:1;min-width:0;padding:7px 6px 7px 0}
+.toast button{flex-shrink:0;min-height:36px;border:0;border-radius:9px;background:transparent;color:inherit;font-weight:700;text-decoration:underline;padding:4px 9px}
+.toast button.x{display:grid;place-items:center;min-width:36px;padding:0;text-decoration:none;opacity:.8}
+.toast :focus-visible{outline-color:var(--fond)}
 .ecran{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + var(--haut)) 22px calc(24px + var(--bas))}
 .ecran .boite{width:100%;max-width:420px}
 .logo{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;margin:0 auto 14px;background:linear-gradient(150deg,#3d86a8,#24576f);color:#fff;box-shadow:0 6px 20px #24576f40}
@@ -377,6 +394,8 @@ main{max-width:860px;margin:0 auto;padding:16px 16px calc(96px + var(--bas))}
 </head>
 <body>
 <div id="racine"></div>
+<div id="notifs" class="notifs" role="region" aria-label="Notifications" hidden></div>
+<p id="annonce" class="sr" role="status"></p>
 <script>
 'use strict';
 /* ==========================================================================
@@ -606,7 +625,8 @@ async function ouvrirSansCode(c){
 
 /* Enregistrement : chiffré puis écrit, regroupé (300 ms), forcé quand l'appli passe en arrière-plan */
 let minuterieSauver = 0, enCoursSauver = null, aSauver = false;
-function sauver(){ aSauver = true; clearTimeout(minuterieSauver); minuterieSauver = setTimeout(ecrireMaintenant, 300); }
+/* Toute modification passe par ici : un « Annuler » encore affiché rétablirait l'état d'avant et l'effacerait, il est retiré */
+function sauver(){ aSauver = true; retirerToast(toasts.annuler); clearTimeout(minuterieSauver); minuterieSauver = setTimeout(ecrireMaintenant, 300); }
 async function ecrireMaintenant(){
   clearTimeout(minuterieSauver);
   if(!aSauver || !cleDonnees || !coffre) return;
@@ -790,44 +810,64 @@ function carteRdv(r, {actions = false, date = false, titreDate = false} = {}){
     ${act ? `<div class="actions-rdv">${act}</div>` : ''}</div>`;
 }
 
-/* --- Fenêtres : une feuille qui monte du bas (centrée sur grand écran) --- */
-let surFermeture = null, focusAvant = null;
+/* --- Fenêtres : une feuille qui monte du bas (centrée sur grand écran) ---
+   Un <dialog> natif ouvert par showModal(), qui couvre l'écran (c'est le voile) ; la feuille est dedans. Le navigateur rend
+   le reste de la page inactif (ni toucher, ni focus, ni lecteur d'écran), garde le focus dans la feuille, la ferme avec
+   Échap ou le geste retour, et rend le focus à l'élément qui l'avait à l'ouverture. Pas de role="dialog" ni d'aria-modal :
+   le <dialog> les donne déjà. */
+let surFermeture = null;
+const tactile = 'ontouchstart' in window;
 function ouvrir(titre, corps, {pied = '', apres = null, fermeture = null, large = false} = {}){
   fermer(true);
-  focusAvant = document.activeElement;
-  const v = document.createElement('div');
-  v.className = 'voile'; v.id = 'voile';
-  v.innerHTML = `<div class="feuille" role="dialog" aria-modal="true" aria-labelledby="feuille-titre"${large ? ' style="max-width:760px"' : ''}><div class="poignee" aria-hidden="true"></div>
-    <div class="feuille-tete"><h2 id="feuille-titre">${titre}</h2><button type="button" class="rond" data-action="fermer" aria-label="Fermer">${ico('croix', 17)}</button></div>
-    <div class="feuille-corps">${corps}</div>${pied ? `<div class="feuille-pied">${pied}</div>` : ''}</div>`;
-  document.body.appendChild(v); document.body.style.overflow = 'hidden';
+  const v = document.createElement('dialog');
+  v.className = 'voile'; v.id = 'voile'; v.setAttribute('aria-labelledby', 'feuille-titre');
+  v.innerHTML = `<div class="feuille"${large ? ' style="max-width:760px"' : ''}><div class="poignee" aria-hidden="true"></div>
+    <div class="feuille-tete"><h2 id="feuille-titre">${titre}</h2><button type="button" class="rond" data-action="fermer" aria-label="Fermer">${ico('croix', 17)}</button><p class="feuille-message" hidden></p></div>
+    <div class="feuille-corps">${corps}</div>${pied ? `<div class="feuille-pied">${pied}</div>` : ''}<p class="sr" role="status" data-annonce></p></div>`;
+  /* Focus à l'ouverture : le champ marqué autofocus, sauf sur iPhone (le clavier surgirait) ; à défaut, « Fermer » */
+  if(tactile) $$('input[autofocus], textarea[autofocus], select[autofocus]', v).forEach(x => x.removeAttribute('autofocus'));
+  if(!$('[autofocus]', v)) $('[data-action="fermer"]', v).setAttribute('autofocus', '');
+  document.body.appendChild(v);
+  v.showModal();
   requestAnimationFrame(() => v.classList.add('on'));
-  v.addEventListener('click', e => { if(e.target === v) fermer(); });
+  /* Toucher le voile autour de la feuille la ferme : appui et relâché dehors (un glissé commencé dans la feuille ne ferme rien) */
+  let dehors = false;
+  v.addEventListener('pointerdown', e => { dehors = e.target === v; });
+  v.addEventListener('click', e => { if(dehors && e.target === v) fermer(); });
+  /* Échap ou geste retour : le navigateur a fermé la feuille, on termine comme avec la croix */
+  v.addEventListener('close', () => { if(v.id === 'voile') fermer(); });
+  v.addEventListener('wheel', e => { if(!defilementPermis(e.target, -e.deltaY) && e.cancelable) e.preventDefault(); }, {passive:false});
   surFermeture = fermeture;
   if(apres) apres(v);
-  const premier = $('.feuille-corps [autofocus]', v); if(premier && !('ontouchstart' in window)) premier.focus();
+  reprendreMessage(v);
   return v;
 }
 function fermer(silencieux = false){
   const v = $('#voile'); if(!v) return;
-  v.remove(); document.body.style.overflow = '';
+  v.removeAttribute('id');   /* son événement « close », qui arrive ensuite, ne refera rien */
+  if(v.open) v.close();      /* le navigateur rend le focus à l'élément qui l'avait à l'ouverture */
+  v.remove();
+  zoneMessages();            /* les messages retenus pendant la feuille réapparaissent */
   const f = surFermeture; surFermeture = null;
   if(!silencieux && f) f();
-  if(focusAvant && focusAvant.isConnected && !silencieux) try { focusAvant.focus({preventScroll:true}); } catch(e){ /* rien */ }
 }
-const feuilleOuverte = () => !!$('#voile');
-/* iPhone : Safari laisse défiler la page derrière une fiche (overflow:hidden ne suffit pas). Fiche ouverte, un glissé
-   du doigt ne passe que s'il fait défiler, dans son sens, la fiche ou un champ qu'elle contient ; sinon il est bloqué. */
+const feuilleOuverte = () => { const v = $('#voile'); return !!(v && v.open); };
+/* iPhone : Safari laisse défiler la page derrière une fiche (il ne respecte pas overscroll-behavior sur le voile). Fiche
+   ouverte, un glissé du doigt ne passe que s'il fait défiler, dans son sens, la fiche ou un champ qu'elle contient ; sinon il
+   est bloqué. Même règle pour la molette et le pavé tactile (écouteur posé sur la feuille dans ouvrir()). */
+function defilementPermis(cible, dy){
+  for(let el = cible; el && el !== document.body; el = el.parentElement){
+    if(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)
+      && (dy > 0 ? el.scrollTop > 0 : dy < 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : true)) return true;
+  }
+  return false;
+}
 let toucheY = 0;
 document.addEventListener('touchstart', e => { if(e.touches.length === 1) toucheY = e.touches[0].clientY; }, {passive:true});
 document.addEventListener('touchmove', e => {
   if(!feuilleOuverte() || e.touches.length !== 1) return;
   const y = e.touches[0].clientY, dy = y - toucheY; toucheY = y;
-  for(let el = e.target; el && el !== document.body; el = el.parentElement){
-    if(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)
-      && (dy > 0 ? el.scrollTop > 0 : dy < 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : true)) return;
-  }
-  if(e.cancelable) e.preventDefault();
+  if(!defilementPermis(e.target, dy) && e.cancelable) e.preventDefault();
 }, {passive:false});
 
 /* --- Formulaire générique ---
@@ -877,22 +917,90 @@ function confirmer({titre, texte, ok = 'Confirmer', danger = false, saisie = ''}
   return new Promise(res => {
     let fini = false; const fin = x => { if(fini) return; fini = true; res(x); };
     ouvrir(esc(titre), `<p style="margin:0 0 14px">${texte}</p>${saisie ? `<label class="champ"><span>Tape « ${esc(saisie)} » pour confirmer</span><input id="conf-saisie" type="text" autocomplete="off" autocapitalize="characters"></label>` : ''}`,
-      {pied:btn('conf-non', 'Annuler', 'btn') + btn('conf-oui', esc(ok), danger ? 'btn p danger' : 'btn p'), fermeture:() => fin(false), apres:v => {
+      {pied:btn('conf-non', 'Annuler', 'btn', 'autofocus') + btn('conf-oui', esc(ok), danger ? 'btn p danger' : 'btn p'), fermeture:() => fin(false), apres:v => {
         $('[data-action="conf-non"]', v).onclick = () => fermer();
         $('[data-action="conf-oui"]', v).onclick = () => { if(saisie && $('#conf-saisie', v).value.trim().toUpperCase() !== saisie){ $('#conf-saisie', v).focus(); return; } surFermeture = null; fermer(); fin(true); };
       }});
   });
 }
-/* Message en bas de l'écran ; « Annuler » rétablit ce qui vient d'être supprimé */
-let minuterieToast = 0;
-function toast(texte, {annuler = null, duree = 4500} = {}){
-  let t = $('#toast'); if(t) t.remove(); clearTimeout(minuterieToast);
-  t = document.createElement('div'); t.className = 'toast'; t.id = 'toast'; t.setAttribute('role', 'status');
-  t.innerHTML = `<span>${esc(texte)}</span>${annuler ? '<button type="button">Annuler</button>' : ''}`;
-  document.body.appendChild(t);
-  if(annuler) $('button', t).onclick = () => { annuler(); t.remove(); };
-  minuterieToast = setTimeout(() => t.remove(), annuler ? 7000 : duree);
+/* --- Messages en bas de l'écran ---
+   · Ils s'affichent dans la zone « Notifications » (#notifs), présente dès le chargement. Le lecteur d'écran les annonce
+     par ariaNotify(), ou à défaut par une zone d'annonce déjà en place (#annonce, ou celle de la feuille ouverte).
+   · Message simple : disparaît au bout de quelques secondes, mais pas tant que le doigt ou le focus est dessus ; croix pour
+     le fermer. Un nouveau message simple remplace le précédent.
+   · Message avec « Annuler » (suppression, import) : reste jusqu'à « Annuler », la croix, la modification suivante (rétablir
+     l'effacerait) ou le verrouillage (il garde une copie des données en clair, à ne pas laisser traîner).
+   · Feuille ouverte : la page derrière est inactive. Un message simple s'affiche dans l'en-tête de la feuille ; la zone
+     « Notifications » est retenue jusqu'à la fermeture de la feuille. */
+const toasts = {simple:null, annuler:null};
+let minuterieAnnonce = 0, minuterieMessageFeuille = 0;
+function annoncer(texte){
+  clearTimeout(minuterieAnnonce);
+  minuterieAnnonce = setTimeout(() => {   /* destination choisie à ce moment-là : une feuille a pu s'ouvrir entre-temps */
+    const v = feuilleOuverte() ? $('#voile') : null, cible = v || document;
+    if(typeof cible.ariaNotify === 'function') try { cible.ariaNotify(texte); return; } catch(e){ /* zone d'annonce */ }
+    const z = v ? $('[data-annonce]', v) : $('#annonce'); if(!z) return;
+    z.textContent = ''; setTimeout(() => { z.textContent = texte; }, 30);
+  }, 60);
 }
+function zoneMessages(){
+  const z = $('#notifs'), cachee = !z.children.length || feuilleOuverte();
+  z.hidden = cachee;
+  if(z.hasAttribute('popover')){ const ouverte = z.matches(':popover-open'); if(cachee && ouverte) z.hidePopover(); else if(!cachee && !ouverte) z.showPopover(); }
+}
+function retirerToast(m){
+  if(!m) return;
+  clearTimeout(m.minuterie);
+  const avaitFocus = m.el.contains(document.activeElement);
+  m.el.remove(); if(toasts[m.genre] === m) toasts[m.genre] = null;
+  zoneMessages();
+  if(avaitFocus){   /* focus au message suivant, sinon là où il était, sinon sur la page */
+    const cible = $('#notifs button') || (m.avant && m.avant.isConnected && m.avant !== document.body ? m.avant : $('#vue'));
+    if(cible) try { cible.focus({preventScroll:true}); } catch(e){ /* rien */ }
+  }
+}
+function messageFeuille(v, texte, duree = 4500, dire = true){
+  const m = $('.feuille-message', v); if(!m) return;
+  m.textContent = texte; m.hidden = false; if(dire) annoncer(texte);
+  clearTimeout(minuterieMessageFeuille); minuterieMessageFeuille = setTimeout(() => { m.hidden = true; }, duree);
+}
+/* À l'ouverture d'une feuille : un message simple affiché juste avant (« Catégorie ajoutée », puis le formulaire rouvert)
+   passe dans son en-tête ; son annonce, pas encore partie, suit d'elle-même */
+function reprendreMessage(v){
+  const s = toasts.simple;
+  if(s && Date.now() - s.cree < 1500){ retirerToast(s); messageFeuille(v, s.texte, 4500, false); }
+  zoneMessages();
+}
+function toast(texte, {annuler = null, duree = 4500} = {}){
+  if(feuilleOuverte() && !annuler) return messageFeuille($('#voile'), texte, duree);
+  const genre = annuler ? 'annuler' : 'simple';
+  retirerToast(toasts[genre]);
+  const t = document.createElement('div'); t.className = 'toast';
+  t.innerHTML = `<span class="t">${esc(texte)}</span>${annuler ? '<button type="button" class="lien">Annuler</button>' : ''}<button type="button" class="x" aria-label="Fermer le message">${ico('croix', 15)}</button>`;
+  const m = {el:t, genre, texte, avant:document.activeElement, cree:Date.now(), minuterie:0};
+  toasts[genre] = m;
+  $('.x', t).onclick = () => retirerToast(m);
+  if(annuler) $('.lien', t).onclick = () => {
+    const focus = t.contains(document.activeElement);
+    if(toasts.annuler === m) toasts.annuler = null;   /* la sauvegarde qui suit ne doit pas le retirer une 2e fois */
+    retirerToast(m); annuler();
+    /* le focus va à la page, pas au message « Rétabli » qui vient d'apparaître */
+    if(focus && $('#vue')) try { $('#vue').focus({preventScroll:true}); } catch(e){ /* rien */ }
+  };
+  else {
+    const armer = ms => { clearTimeout(m.minuterie); m.minuterie = setTimeout(() => retirerToast(m), ms); };
+    t.addEventListener('pointerenter', () => clearTimeout(m.minuterie)); t.addEventListener('pointerleave', () => armer(2500));
+    t.addEventListener('focusin', () => clearTimeout(m.minuterie)); t.addEventListener('focusout', e => { if(!t.contains(e.relatedTarget)) armer(2500); });
+    armer(duree);
+  }
+  $('#notifs').appendChild(t); zoneMessages();
+  annoncer(annuler ? texte.replace(/[.…!]?$/, '.') + ' Action possible : Annuler.' : texte);
+}
+function viderMessages(){
+  retirerToast(toasts.simple); retirerToast(toasts.annuler);
+  clearTimeout(minuterieAnnonce); $('#annonce').textContent = '';
+}
+if(Object.hasOwn(HTMLElement.prototype, 'popover')) $('#notifs').setAttribute('popover', 'manual');
 /* Suppression avec « Annuler » : copie de ce qui part, remise en place à l'identique */
 function supprimerAvecRetour(texte, quoi){
   const avant = JSON.stringify(DB);
@@ -1000,6 +1108,7 @@ async function verrouiller(){
   if(aSauver) await ecrireMaintenant();    /* échec : un second essai tant que la clé est là */
   ecriturePendante = aSauver; aSauver = false;
   cleDonnees = null; DB = vierge(); releve = null; etat = 'verrou';
+  viderMessages();   /* « Annuler » garde une copie des données en clair */
   ecranVerrou();
 }
 /* Verrouillage automatique : après N minutes sans toucher l'écran, ou en revenant dans l'appli après N minutes
@@ -1020,7 +1129,7 @@ function demanderPersistance(){ try { if(navigator.storage && navigator.storage.
 const ONGLETS = [['aujourdhui', 'Aujourd’hui', 'maison'], ['planning', 'Planning', 'calendrier'], ['patients', 'Patients', 'personnes'], ['finances', 'Finances', 'euro'], ['reglages', 'Réglages', 'reglages']];
 function lireRoute(){ const [nom, id] = (location.hash.replace(/^#\/?/, '') || 'aujourdhui').split('/'); return {nom:ROUTES[nom] ? nom : 'aujourdhui', id:id ? decodeURIComponent(id) : ''}; }
 function ouvrirAppli(){
-  etat = 'ouvert'; derniereActivite = Date.now();
+  etat = 'ouvert'; derniereActivite = Date.now(); viderMessages();   /* un « Annuler » d'avant (restauration…) ne vaut plus */
   $('#racine').innerHTML = `<header class="barre" id="barre"></header><main id="vue" tabindex="-1"></main><nav class="onglets" id="onglets" aria-label="Navigation"></nav>`;
   rendre();
 }
@@ -2216,7 +2325,6 @@ document.addEventListener('submit', e => {
   else if(f.id === 'f-cab'){ e.preventDefault(); terminerAccueil(f); }
   else if(f.id === 'f-verrou'){ e.preventDefault(); deverrouiller(f, !!$('[name="secret"]:not([type="password"])', f)); }
 });
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && feuilleOuverte()){ e.preventDefault(); fermer(); } });
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', majCouleurBarre);
 
 /* ==========================================================================

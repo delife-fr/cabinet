@@ -26,6 +26,14 @@ patients, planning des rendez-vous, notes de séance, paiements et impayés, cha
 L'installation sur l'écran d'accueil est indispensable : Safari efface les données d'un site
 non ouvert depuis 7 jours, mais pas celles d'une application ajoutée à l'écran d'accueil.
 
+## Annuler une suppression
+
+Après une suppression ou un import, le message en bas de l'écran propose **Annuler**. Il reste affiché jusqu'à
+ce que vous le fermiez (croix), jusqu'à la modification suivante (rétablir l'effacerait) ou jusqu'au verrouillage.
+Les autres messages disparaissent seuls au bout de quelques secondes, mais pas tant que le doigt est dessus.
+Pendant qu'une fenêtre est ouverte, ses messages s'affichent sous son titre. Messages et fenêtres sont annoncés
+par VoiceOver.
+
 ## Sauvegardes
 
 Réglages → **Sauvegarder maintenant** produit un fichier chiffré, à ranger hors du téléphone
